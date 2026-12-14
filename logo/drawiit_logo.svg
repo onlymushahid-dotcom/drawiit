@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="110" fill="#1F3A5F"/>
+  <!-- The D: a flat left stem and a round right bowl -->
+  <path d="M130 120 H270 C370 120 400 190 400 256 C400 322 370 392 270 392 H130 Z"
+        fill="none" stroke="#F5F1E8" stroke-width="40" stroke-linejoin="round"/>
+  <!-- Pencil nib inside the D: a pointed tip with a slit -->
+  <path d="M215 330 L300 180 L340 200 Z" fill="#F2A541"/>
+  <path d="M215 330 L260 270" stroke="#1F3A5F" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="262" cy="268" r="9" fill="#1F3A5F"/>
+</svg>
