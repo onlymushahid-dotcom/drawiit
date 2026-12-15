@@ -26,6 +26,7 @@ impl eframe::App for AndroidShell {
     }
 
     fn raw_input_hook(&mut self, ctx: &Context, raw: &mut egui::RawInput) {
+        log_input(raw);
         self.app.raw_input(ctx, raw);
         craft::ui::shell::embed::before_input(ctx, |out| self.app.frame_input(out));
     }
@@ -42,6 +43,33 @@ const LOG_PATH: &str = "/storage/emulated/0/Download/drawiit-crash.txt";
 
 fn write_log(text: &str) {
     let _ = std::fs::write(LOG_PATH, text);
+}
+
+fn log_append(text: &str) {
+    use std::io::Write;
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(LOG_PATH) {
+        let _ = f.write_all(text.as_bytes());
+    }
+}
+
+/// Input events logged so far; capped so the file stays small.
+static INPUT_LOGGED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+fn log_input(raw: &egui::RawInput) {
+    use std::sync::atomic::Ordering;
+    for ev in &raw.events {
+        let interesting = matches!(
+            ev,
+            egui::Event::PointerButton { .. }
+                | egui::Event::PointerMoved(_)
+                | egui::Event::Touch { .. }
+                | egui::Event::Key { .. }
+                | egui::Event::MouseWheel { .. }
+        );
+        if interesting && INPUT_LOGGED.fetch_add(1, Ordering::Relaxed) < 300 {
+            log_append(&format!("INPUT {ev:?}\n"));
+        }
+    }
 }
 
 fn install_panic_log() {
