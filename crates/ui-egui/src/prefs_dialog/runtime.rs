@@ -75,7 +75,11 @@ pub fn apply_runtime(app: &mut VectorcraftApp, ctx: &egui::Context) {
         app.canvas.worker_started = false;
         app.canvas.key = None;
     }
-    let touch = ctx.input(|i| i.has_touch_screen());
+    // egui reports a touch screen only after the first touch event, so on a phone the first frames
+    // say "no touch screen" (Essentials) and the first tap flips the whole layout to Touch. An
+    // Android device is a touch screen from the first frame, so the workspace is chosen once at
+    // start-up and stays put.
+    let touch = cfg!(target_os = "android") || ctx.input(|i| i.has_touch_screen());
     if touch != app.touch_screen {
         app.touch_screen = touch;
         crate::workspaces::sync_touch_workspace(app, touch);
