@@ -73,7 +73,7 @@ fn android_main(app: android_activity::AndroidApp) {
         options,
         Box::new(|cc| {
             let mut editor = VectorcraftApp::new(Session::new(), Services::default());
-            editor.adopt_context(cc.egui_ctx.clone());
+            editor.adopt_context(&cc.egui_ctx);
             Ok(Box::new(AndroidShell { app: editor }))
         }),
     );
