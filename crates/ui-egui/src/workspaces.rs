@@ -296,7 +296,6 @@ pub fn builtins() -> Vec<Builtin> {
             x.control_bar = true;
             x.toolbar_advanced = true;
             x.task_bar = true;
-            x.open_panel = Some("align".into());
         }),
     ]
 }
@@ -319,7 +318,7 @@ fn chrome_of(record: &WorkspaceRecord) -> WorkspaceChrome {
 
 /// Whether [`sync_touch_workspace`] with `touch_screen` switches to the Touch workspace.
 pub fn enters_touch(app: &VectorcraftApp, touch_screen: bool) -> bool {
-    app.session.prefs.touch_workspace && touch_screen && !is_current(&app.ui, TOUCH)
+    app.session.prefs.touch_workspace && touch_screen && !cfg!(target_os = "android") && !is_current(&app.ui, TOUCH)
 }
 
 /// Whether the current workspace was saved with the Contextual Task Bar on.
@@ -334,7 +333,7 @@ pub(crate) fn saved_task_bar(ui: &UiState) -> bool {
 pub fn sync_touch_workspace(app: &mut VectorcraftApp, touch_screen: bool) {
     // A pending `prefs.reset` applies to the workspace it was run in.
     crate::prefs_dialog::apply_prefs_resets(app);
-    let auto = app.session.prefs.touch_workspace && touch_screen;
+    let auto = app.session.prefs.touch_workspace && touch_screen && !cfg!(target_os = "android");
     if auto {
         if !is_current(&app.ui, TOUCH) {
             if app.ui.touch_workspace_restore.is_none() {
