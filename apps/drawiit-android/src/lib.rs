@@ -35,6 +35,22 @@ impl eframe::App for AndroidShell {
     }
 }
 
+
+/// Where the app writes its own log, readable from Termux: `cat /sdcard/Download/drawiit-crash.txt`.
+/// The file needs the "All files access" permission, granted once in Settings.
+const LOG_PATH: &str = "/storage/emulated/0/Download/drawiit-crash.txt";
+
+fn write_log(text: &str) {
+    let _ = std::fs::write(LOG_PATH, text);
+}
+
+fn install_panic_log() {
+    std::panic::set_hook(Box::new(|info| {
+        let bt = std::backtrace::Backtrace::force_capture();
+        write_log(&format!("PANIC: {info}\n\nBACKTRACE:\n{bt}\n"));
+    }));
+}
+
 #[unsafe(no_mangle)]
 fn android_main(app: android_activity::AndroidApp) {
     android_logger::init_once(
@@ -43,6 +59,8 @@ fn android_main(app: android_activity::AndroidApp) {
             .with_tag("drawiit"),
     );
     log::info!("Drawiit starting");
+    install_panic_log();
+    write_log("Drawiit started. If you see this but no PANIC below, the app was closed by Android, not by a Rust panic.\n");
 
     let options = eframe::NativeOptions {
         android_app: Some(app),
@@ -55,7 +73,7 @@ fn android_main(app: android_activity::AndroidApp) {
         options,
         Box::new(|cc| {
             let mut editor = VectorcraftApp::new(Session::new(), Services::default());
-            editor.adopt_context(&cc.egui_ctx);
+            editor.adopt_context(cc.egui_ctx.clone());
             Ok(Box::new(AndroidShell { app: editor }))
         }),
     );
