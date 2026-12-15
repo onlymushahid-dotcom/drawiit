@@ -10,7 +10,15 @@ publish = false
 name = "drawiit"
 crate-type = ["cdylib"]
 
-[target.'cfg(target_os = "android")'.dependencies]
-android-activity = { version = "0.6", features = ["native-activity"] }
+[dependencies]
+vectorcraft-engine = { workspace = true, features = ["bundled-fonts"] }
+vectorcraft-ui-egui = { workspace = true }
+craft = { workspace = true, features = ["ui", "keymap", "platform"] }
+egui = { workspace = true }
 log = { workspace = true }
-android_logger = "0.14"
+
+[target.'cfg(target_os = "android")'.dependencies]
+# Same eframe features as TraceDraw's Android app: wgpu renderer, native activity.
+eframe = { workspace = true, features = ["default_fonts", "wgpu", "android-native-activity"] }
+android-activity = { version = "=0.6.1", features = ["native-activity"] }
+android_logger = "=0.15.1"

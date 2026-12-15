@@ -1,20 +1,66 @@
-//! Drawiit Android shell, modelled on TraceDraw's android.rs. Status: SKELETON.
+//! Drawiit on Android: the VectorCraft editor in a native window.
 //!
-//! Done: packaging/android is renamed to dev.drawiit.app.
-//! TODO, in order:
-//!   1. Start the Drawiit editor (ui-egui) in the window android-activity gives us.
-//!   2. Export the JNI natives the Java activity declares, under the new names
-//!      (Java_dev_drawiit_app_DrawiitActivity_nativeDocumentResult, nativeImeCommit, ...).
-//!      Until these exist the activity loads, but calling those methods fails.
-//!   3. Port documents, clipboard, keyboard, print and share from TraceDraw.
+//! The shape follows `apps/vectorcraft-web/src/web.rs` (the browser shell), which already runs the
+//! same `VectorcraftApp` through eframe. Here eframe runs on the Android activity instead, and the
+//! desktop-only parts (system clipboard, printing, file dialogs, drag-and-drop, the control server)
+//! are left out for now. Services are the defaults, so the app works inside itself.
+//!
+//! The Android build only compiles this file for `target_os = "android"`. Everything else in
+//! the crate is compiled only for the platform the editor's shell needs.
 
-#[cfg(target_os = "android")]
-use android_activity::AndroidApp;
+#![cfg(target_os = "android")]
 
-#[cfg(target_os = "android")]
+use egui::Context;
+use vectorcraft_engine::Session;
+use vectorcraft_ui_egui::{Services, VectorcraftApp};
+
+/// The editor, wrapped the same way the web shell wraps it.
+struct AndroidShell {
+    app: VectorcraftApp,
+}
+
+impl eframe::App for AndroidShell {
+    fn logic(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
+        self.app.tick(ctx);
+        craft::ui::shell::embed::logic(ctx, || self.app.close_decision());
+    }
+
+    fn raw_input_hook(&mut self, ctx: &Context, raw: &mut egui::RawInput) {
+        self.app.raw_input(ctx, raw);
+        craft::ui::shell::embed::before_input(ctx, |out| self.app.frame_input(out));
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.app.ui(ui);
+    }
+}
+
 #[unsafe(no_mangle)]
-fn android_main(app: AndroidApp) {
-    android_logger::init_once(android_logger::Config::default().with_tag("drawiit"));
-    log::info!("Drawiit Android shell started (skeleton, editor not wired yet)");
-    let _ = app;
+fn android_main(app: android_activity::AndroidApp) {
+    android_logger::init_once(
+        android_logger::Config::default()
+            .with_max_level(log::LevelFilter::Info)
+            .with_tag("drawiit"),
+    );
+    log::info!("Drawiit starting");
+
+    let options = eframe::NativeOptions {
+        android_app: Some(app),
+        renderer: eframe::Renderer::Wgpu,
+        ..Default::default()
+    };
+
+    let result = eframe::run_native(
+        "Drawiit",
+        options,
+        Box::new(|cc| {
+            let mut editor = VectorcraftApp::new(Session::new(), Services::default());
+            editor.adopt_context(cc.egui_ctx.clone());
+            Ok(Box::new(AndroidShell { app: editor }))
+        }),
+    );
+
+    if let Err(e) = result {
+        log::error!("Drawiit could not open its window: {e}");
+    }
 }
