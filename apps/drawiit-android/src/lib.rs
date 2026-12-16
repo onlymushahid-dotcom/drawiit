@@ -14,7 +14,7 @@ mod files;
 mod touch;
 
 use std::sync::Arc;
-use craft::host::{Files, PickId, PickRequest, Picked};
+use craft::host::{Files, PickId, PickRequest};
 
 use craft::host::AppInfo;
 use craft::host::target::ShellInfo;
@@ -50,7 +50,7 @@ impl eframe::App for AndroidShell {
                 for p in picked.paths() {
                     let Some(name) = p.file_name() else { continue };
                     let Ok(bytes) = std::fs::read(&p) else { continue };
-                    if vectorcraft_text::fontdb::FontDb::global().add_font(bytes.clone()) > 0 {
+                    if vectorcraft_text::FontDb::global().add_font(bytes.clone()) > 0 {
                         if let Err(e) = std::fs::write(dir.join(name), bytes) { log::warn!("font not kept: {e}"); }
                     }
                 }
@@ -158,7 +158,7 @@ fn android_main(app: android_activity::AndroidApp) {
 
     files::init(app.activity_as_ptr() as usize);
     for f in std::fs::read_dir(std::path::Path::new(files::DATA).join("fonts")).into_iter().flatten().flatten() {
-        if let Ok(b) = std::fs::read(f.path()) { vectorcraft_text::fontdb::FontDb::global().add_font(b); }
+        if let Ok(b) = std::fs::read(f.path()) { vectorcraft_text::FontDb::global().add_font(b); }
     }
     let files = Arc::new(files::AndroidFiles::default());
 
