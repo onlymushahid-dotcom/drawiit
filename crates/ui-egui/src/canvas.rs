@@ -620,3 +620,8 @@ mod tests;
 mod tests_edge_scroll;
 #[cfg(test)]
 mod tests_ui_scaling;
+
+/// How much bigger the canvas's drag handles are drawn: a finger needs larger ones than a mouse.
+pub(crate) fn touch_boost() -> f32 {
+    if cfg!(target_os = "android") { 1.8 } else { 1.0 }
+}

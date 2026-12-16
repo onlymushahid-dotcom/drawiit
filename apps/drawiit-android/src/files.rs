@@ -145,3 +145,14 @@ impl Files for AndroidFiles {
     fn can_pick(&self) -> bool { true }
     fn browser_saves(&self) -> bool { false }
 }
+
+/// Save As and Export write here: the file named `name` (its folder dropped) goes into
+/// Download/Drawiit, under another name when one is already there.
+pub fn save_download(name: &str, bytes: &[u8]) -> Result<(), String> {
+    let file = Path::new(name).file_name().and_then(|n| n.to_str()).filter(|n| !n.is_empty()).unwrap_or("Untitled");
+    std::fs::create_dir_all(OUT).map_err(|e| format!("{OUT}: {e}"))?;
+    let path = free_path(file);
+    std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+    log::info!("saved {}", path.display());
+    Ok(())
+}

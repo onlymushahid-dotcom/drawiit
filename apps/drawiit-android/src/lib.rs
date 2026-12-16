@@ -11,6 +11,7 @@
 #![cfg(target_os = "android")]
 
 mod files;
+mod keyboard;
 mod touch;
 
 use std::sync::Arc;
@@ -64,6 +65,7 @@ impl eframe::App for AndroidShell {
     fn raw_input_hook(&mut self, ctx: &Context, raw: &mut egui::RawInput) {
         set_stage("input");
         log_input(raw);
+        keyboard::keyboard::take_into(raw);
         self.bar.input(raw);
         self.app.raw_input(ctx, raw);
         craft::ui::shell::embed::before_input(ctx, |out| self.app.frame_input(out));
@@ -165,6 +167,7 @@ fn android_main(app: android_activity::AndroidApp) {
     write_log("Drawiit started. If you see this but no PANIC below, the app was closed by Android, not by a Rust panic.\n");
 
     files::init(app.activity_as_ptr() as usize);
+    keyboard::init(app.activity_as_ptr() as usize);
     for f in std::fs::read_dir(std::path::Path::new(files::DATA).join("fonts")).into_iter().flatten().flatten() {
         if let Ok(b) = std::fs::read(f.path()) { vectorcraft_text::FontDb::global().add_font(b); }
     }
@@ -180,10 +183,15 @@ fn android_main(app: android_activity::AndroidApp) {
         "Drawiit",
         options,
         Box::new(move |cc| {
+            keyboard::set_context(&cc.egui_ctx);
+            cc.egui_ctx.add_plugin(keyboard::keyboard::Follow);
+            keyboard::keyboard::register_natives();
+            if let Some(z) = std::fs::read_to_string(std::path::Path::new(files::DATA).join("zoom")).ok().and_then(|s| s.parse::<f32>().ok()) { cc.egui_ctx.set_zoom_factor(z); }
             let ctx = &cc.egui_ctx;
             let mut editor = VectorcraftApp::new(Session::new(), Services {
                 read: Some(Box::new(|p| std::fs::read(p).map_err(|e| e.to_string()))),
                 write: Some(Box::new(|p, b| std::fs::write(p, b).map_err(|e| e.to_string()))),
+                download: Some(Box::new(|name: &str, bytes: &[u8]| files::save_download(name, bytes))),
                 ..Default::default()
             });
             // The install the desktop and browser apps do. Without it the shell (panels, workspaces,

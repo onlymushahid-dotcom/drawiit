@@ -407,7 +407,7 @@ pub const FORMATS: &[Format] = &[
     Format { id: "pdf", label: "PDF", extensions: &["pdf"], mime: "application/pdf", read: true, write: true, raster: false, options: pdf::OPTIONS },
     Format {
         id: "ai",
-        label: "PDF-compatible .ai",
+        label: "Adobe Illustrator (.ai)",
         extensions: &["ai"],
         mime: "application/pdf",
         read: true,

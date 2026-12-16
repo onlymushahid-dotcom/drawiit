@@ -291,7 +291,7 @@ impl Component for SelectionWidgets {
             metrics: Metrics::new(),
             halo: cx.color(tokens.color.overlay.halo),
             accent: cx.color(tokens.color.accent.solid),
-            handle: tokens.size.handle.md,
+            handle: tokens.size.handle.md * super::touch_boost(),
         }
     }
 

@@ -230,7 +230,7 @@ impl Component for HollowCorners {
     type Output = Response;
 
     fn style(cx: &StyleCx<'_>, _: HollowCornersStyleKey) -> HollowCornersStyle {
-        HollowCornersStyle { metrics: Metrics::new(), widget: cx.tokens.size.handle.md, fill: cx.color(cx.tokens.color.overlay.handle_fill) }
+        HollowCornersStyle { metrics: Metrics::new(), widget: cx.tokens.size.handle.md * super::touch_boost(), fill: cx.color(cx.tokens.color.overlay.handle_fill) }
     }
 
     fn measure(&mut self, _: &MeasureCx<'_, Self>) -> egui::Vec2 {

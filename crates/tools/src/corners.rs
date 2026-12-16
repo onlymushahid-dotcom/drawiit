@@ -31,6 +31,10 @@ pub const MIN_INSET_PX: f64 = 10.0;
 /// Corners with a side shorter than this on screen (px) hide their widgets.
 const MIN_SIDE_PX: f64 = 3.0 * MIN_INSET_PX;
 
+/// How near a press must be to a Live Corners widget to pick it, in screen points: a finger needs
+/// more room than a mouse.
+const HIT_PX: f64 = if cfg!(target_os = "android") { 14.0 } else { 5.0 };
+
 /// One corner's widget.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Widget {
@@ -293,7 +297,7 @@ pub fn over_widget(cx: &ToolContext, p: Point, any_path: bool) -> bool {
 /// corner is picked, and its center.
 pub fn widget_at(cx: &ToolContext, p: Point, any_path: bool) -> Option<(bool, Point)> {
     let w = CornerWidgets::for_tool(cx, any_path)?;
-    let (i, k) = w.hit(p, cx.tol(5.0))?;
+    let (i, k) = w.hit(p, cx.tol(HIT_PX))?;
     w.widget(i, k).map(|w| (w.picked, w.at))
 }
 
@@ -310,7 +314,7 @@ pub fn double_click(cx: &ToolContext, p: Point, any_path: bool) -> Option<Action
 /// for its center (something else under the pointer takes the double-click).
 pub fn double_click_unless(cx: &ToolContext, p: Point, any_path: bool, yields: impl FnOnce(Point) -> bool) -> Option<Action> {
     let w = CornerWidgets::for_tool(cx, any_path)?;
-    let (i, k) = w.hit(p, cx.tol(5.0))?;
+    let (i, k) = w.hit(p, cx.tol(HIT_PX))?;
     let path = w.paths.get(i)?;
     let clicked = path.widgets.get(k)?;
     if !clicked.picked && yields(clicked.at) {
@@ -403,7 +407,7 @@ impl CornerDrag {
     /// `any_path`).
     pub fn hit(cx: &ToolContext, ev: &PointerEvent, any_path: bool) -> Option<Self> {
         let (mut widgets, p) = (CornerWidgets::for_tool(cx, any_path)?, ev.pos);
-        let widget = widgets.hit(p, cx.tol(5.0))?;
+        let widget = widgets.hit(p, cx.tol(HIT_PX))?;
         let (radius, unpicked) = widgets.widget(widget.0, widget.1).map(|w| (w.radius, !w.picked))?;
         let click = any_path
             .then(|| {

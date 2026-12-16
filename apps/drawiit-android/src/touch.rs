@@ -1,10 +1,20 @@
 use egui::{Event, Key, Modifiers};
 #[derive(Default)]
-pub struct Bar { open: bool, mods: Modifiers, queue: Vec<Event>, pub add_font: bool, pub free_rotate: bool }
+pub struct Bar { open: bool, mods: Modifiers, queue: Vec<Event>, pub add_font: bool, right: bool, pub free_rotate: bool }
 impl Bar {
     pub fn input(&mut self, raw: &mut egui::RawInput) {
         if self.mods != Modifiers::NONE {
             for e in &mut raw.events { if let Event::PointerButton { modifiers, .. } = e { *modifiers = self.mods; } }
+        }
+        if self.right {
+            let mut done = false;
+            for e in &mut raw.events {
+                if let Event::PointerButton { button, pressed, .. } = e {
+                    *button = egui::PointerButton::Secondary;
+                    done |= !*pressed;
+                }
+            }
+            if done { self.right = false; }
         }
         raw.events.append(&mut self.queue);
     }
@@ -21,6 +31,8 @@ impl Bar {
                 ui.set_max_width(250.0);
                 ui.horizontal_wrapped(|ui| {
                     if ui.button(if self.open { "✕" } else { "☰" }).clicked() { self.open = !self.open; }
+                    if ui.button("Full").clicked() { self.key(Key::Tab, Modifiers::NONE); }
+                    if ui.selectable_label(self.right, "R-click").clicked() { self.right = !self.right; }
                     if !self.open { return; }
                     let before = self.mods;
                     let m = &mut self.mods;
@@ -38,6 +50,13 @@ impl Bar {
                     if ui.button("Panels").clicked() { self.key(Key::Tab, Modifiers::NONE); }
                     if ui.button("Docks").clicked() { self.key(Key::Tab, Modifiers::SHIFT); }
                     if ui.button(if self.free_rotate { "Rotate: Free" } else { "Rotate: Locked" }).clicked() { self.free_rotate = !self.free_rotate; }
+                    for (label, step) in [("UI −", -0.1_f32), ("UI +", 0.1)] {
+                        if ui.button(label).clicked() {
+                            let z = (ui.ctx().zoom_factor() + step).clamp(0.6, 1.4);
+                            ui.ctx().set_zoom_factor(z);
+                            let _ = std::fs::write(std::path::Path::new(crate::files::DATA).join("zoom"), z.to_string());
+                        }
+                    }
                     if ui.button("Font +").clicked() { self.add_font = true; }
                 });
             });
