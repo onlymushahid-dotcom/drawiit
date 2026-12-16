@@ -13,6 +13,7 @@ crate-type = ["cdylib"]
 [dependencies]
 vectorcraft-engine = { workspace = true, features = ["bundled-fonts"] }
 vectorcraft-ui-egui = { workspace = true }
+egui_extras = { workspace = true }
 craft = { workspace = true, features = ["ui", "keymap", "platform"] }
 egui = { workspace = true }
 log = { workspace = true }
@@ -22,4 +23,3 @@ log = { workspace = true }
 eframe = { workspace = true, features = ["default_fonts", "wgpu", "android-native-activity"] }
 android-activity = { version = "=0.6.1", features = ["native-activity"] }
 android_logger = "=0.15.1"
-jni = "=0.22.4"
