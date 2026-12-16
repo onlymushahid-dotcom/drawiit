@@ -27,6 +27,7 @@ impl eframe::App for AndroidShell {
 
     fn raw_input_hook(&mut self, ctx: &Context, raw: &mut egui::RawInput) {
         log_input(raw);
+        log_hit(ctx, raw);
         self.app.raw_input(ctx, raw);
         craft::ui::shell::embed::before_input(ctx, |out| self.app.frame_input(out));
     }
@@ -108,5 +109,27 @@ fn android_main(app: android_activity::AndroidApp) {
 
     if let Err(e) = result {
         log::error!("Drawiit could not open its window: {e}");
+    }
+}
+
+fn log_hit(ctx: &egui::Context, raw: &egui::RawInput) {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static N: AtomicUsize = AtomicUsize::new(0);
+    for ev in &raw.events {
+        let pos = match ev {
+            egui::Event::PointerButton { pos, pressed: true, .. } => *pos,
+            egui::Event::Touch { pos, phase: egui::TouchPhase::Start, .. } => *pos,
+            _ => continue,
+        };
+        if N.fetch_add(1, Ordering::Relaxed) < 40 {
+            log_append(&format!(
+                "HIT pos={pos:?} layer={:?} ppp={} screen={:?} wants_ptr={} using_ptr={}\n",
+                ctx.layer_id_at(pos),
+                ctx.pixels_per_point(),
+                ctx.content_rect(),
+                ctx.wants_pointer_input(),
+                ctx.is_using_pointer()
+            ));
+        }
     }
 }
