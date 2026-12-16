@@ -1,14 +1,17 @@
 //! Drawiit on Android: the VectorCraft editor in a native window.
 //!
 //! The shape follows `apps/vectorcraft-web/src/web.rs` (the browser shell), which already runs the
-//! same `VectorcraftApp` through eframe. Here eframe runs on the Android activity instead, and the
-//! desktop-only parts (system clipboard, printing, file dialogs, drag-and-drop, the control server)
-//! are left out for now. Services are the defaults, so the app works inside itself.
+//! same `VectorcraftApp` through eframe. Here eframe runs on the Android activity instead. The
+//! platform layer (the activity over JNI, the keyboard, the end of the activity, the screen's safe
+//! area) is ported from TraceDraw's Android app and lives in [`platform`]. The desktop-only parts
+//! (system clipboard, printing, file dialogs, drag-and-drop, the control server) are left out for
+//! now. Services are the defaults, so the app works inside itself.
 //!
-//! The Android build only compiles this file for `target_os = "android"`. Everything else in
-//! the crate is compiled only for the platform the editor's shell needs.
+//! The Android build only compiles this file for `target_os = "android"`.
 
 #![cfg(target_os = "android")]
+
+mod platform;
 
 use egui::Context;
 use vectorcraft_engine::Session;
@@ -28,6 +31,11 @@ impl eframe::App for AndroidShell {
     fn raw_input_hook(&mut self, ctx: &Context, raw: &mut egui::RawInput) {
         log_input(raw);
         log_hit(ctx, raw);
+        // What the on-screen keyboard typed, and the room the system bars take.
+        platform::keyboard::take_into(raw);
+        if let Some(insets) = platform::safe_area(ctx.pixels_per_point()) {
+            raw.safe_area_insets = Some(insets);
+        }
         self.app.raw_input(ctx, raw);
         craft::ui::shell::embed::before_input(ctx, |out| self.app.frame_input(out));
     }
@@ -36,7 +44,6 @@ impl eframe::App for AndroidShell {
         self.app.ui(ui);
     }
 }
-
 
 /// Where the app writes its own log, readable from Termux: `cat /sdcard/Download/drawiit-crash.txt`.
 /// The file needs the "All files access" permission, granted once in Settings.
@@ -73,46 +80,7 @@ fn log_input(raw: &egui::RawInput) {
     }
 }
 
-fn install_panic_log() {
-    std::panic::set_hook(Box::new(|info| {
-        let bt = std::backtrace::Backtrace::force_capture();
-        write_log(&format!("PANIC: {info}\n\nBACKTRACE:\n{bt}\n"));
-    }));
-}
-
-#[unsafe(no_mangle)]
-fn android_main(app: android_activity::AndroidApp) {
-    android_logger::init_once(
-        android_logger::Config::default()
-            .with_max_level(log::LevelFilter::Info)
-            .with_tag("drawiit"),
-    );
-    log::info!("Drawiit starting");
-    install_panic_log();
-    write_log("Drawiit started. If you see this but no PANIC below, the app was closed by Android, not by a Rust panic.\n");
-
-    let options = eframe::NativeOptions {
-        android_app: Some(app),
-        renderer: eframe::Renderer::Wgpu,
-        wgpu_options: wgpu_options(),
-        ..Default::default()
-    };
-
-    let result = eframe::run_native(
-        "Drawiit",
-        options,
-        Box::new(|cc| {
-            let mut editor = VectorcraftApp::new(Session::new(), Services::default());
-            editor.adopt_context(&cc.egui_ctx);
-            Ok(Box::new(AndroidShell { app: editor }))
-        }),
-    );
-
-    if let Err(e) = result {
-        log::error!("Drawiit could not open its window: {e}");
-    }
-}
-
+/// For each press: the layer the press lands on, the scale and the usable screen.
 fn log_hit(ctx: &egui::Context, raw: &egui::RawInput) {
     use std::sync::atomic::{AtomicUsize, Ordering};
     static N: AtomicUsize = AtomicUsize::new(0);
@@ -135,7 +103,18 @@ fn log_hit(ctx: &egui::Context, raw: &egui::RawInput) {
     }
 }
 
-/// OpenGL ES only, as TraceDraw does: a window surface made for Vulkan can no longer be used by GL.
+fn install_panic_log() {
+    std::panic::set_hook(Box::new(|info| {
+        let bt = std::backtrace::Backtrace::force_capture();
+        let text = format!("PANIC: {info}\n\nBACKTRACE:\n{bt}\n");
+        log::error!("{text}");
+        write_log(&text);
+    }));
+}
+
+/// The wgpu set-up of the window, as TraceDraw's Android app has it: OpenGL ES only. A window
+/// surface made for Vulkan holds the Android window, and OpenGL ES can then no longer draw into
+/// it, so never two APIs.
 fn wgpu_options() -> eframe::egui_wgpu::WgpuConfiguration {
     use eframe::egui_wgpu::{SurfaceConfig, WgpuConfiguration, WgpuSetup, WgpuSetupCreateNew};
     let mut setup = WgpuSetupCreateNew::without_display_handle();
@@ -144,5 +123,42 @@ fn wgpu_options() -> eframe::egui_wgpu::WgpuConfiguration {
         surface: SurfaceConfig::LOW_LATENCY,
         wgpu_setup: WgpuSetup::CreateNew(setup),
         ..Default::default()
+    }
+}
+
+#[unsafe(no_mangle)]
+fn android_main(app: android_activity::AndroidApp) {
+    android_logger::init_once(
+        android_logger::Config::default()
+            .with_max_level(log::LevelFilter::Info)
+            .with_tag("drawiit"),
+    );
+    log::info!("Drawiit starting");
+    install_panic_log();
+    write_log("Drawiit started. If you see this but no PANIC below, the app was closed by Android, not by a Rust panic.\n");
+    platform::init(&app);
+
+    let options = eframe::NativeOptions {
+        android_app: Some(app),
+        renderer: eframe::Renderer::Wgpu,
+        wgpu_options: wgpu_options(),
+        ..Default::default()
+    };
+
+    let result = eframe::run_native(
+        "Drawiit",
+        options,
+        Box::new(|cc| {
+            platform::set_context(&cc.egui_ctx);
+            // The on-screen keyboard follows what each frame asks for.
+            cc.egui_ctx.add_plugin(platform::keyboard::Follow);
+            let mut editor = VectorcraftApp::new(Session::new(), Services::default());
+            editor.adopt_context(&cc.egui_ctx);
+            Ok(Box::new(AndroidShell { app: editor }))
+        }),
+    );
+
+    if let Err(e) = result {
+        log::error!("Drawiit could not open its window: {e}");
     }
 }
