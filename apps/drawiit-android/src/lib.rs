@@ -10,7 +10,11 @@
 
 #![cfg(target_os = "android")]
 
+mod files;
+mod touch;
+
 use std::sync::Arc;
+use craft::host::{Files, PickId, PickRequest, Picked};
 
 use craft::host::AppInfo;
 use craft::host::target::ShellInfo;
@@ -25,6 +29,9 @@ use vectorcraft_ui_egui::{Services, VectorcraftApp};
 /// The editor, wrapped the same way the web shell wraps it.
 struct AndroidShell {
     app: VectorcraftApp,
+    bar: touch::Bar,
+    files: Arc<files::AndroidFiles>,
+    font_pick: Option<PickId>,
 }
 
 impl eframe::App for AndroidShell {
@@ -32,12 +39,32 @@ impl eframe::App for AndroidShell {
         FRAMES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         set_stage("logic");
         self.app.tick(ctx);
+        if std::mem::take(&mut self.bar.add_font) && self.font_pick.is_none() {
+            self.font_pick = Some(self.files.pick(PickRequest::open_many("drawiit-font")));
+        }
+        if let Some(id) = self.font_pick {
+            if let Some(picked) = self.files.take_answer(id) {
+                self.font_pick = None;
+                let dir = std::path::Path::new(files::DATA).join("fonts");
+                let _ = std::fs::create_dir_all(&dir);
+                for p in picked.paths() {
+                    let Some(name) = p.file_name() else { continue };
+                    let Ok(bytes) = std::fs::read(&p) else { continue };
+                    if vectorcraft_text::fontdb::FontDb::global().add_font(bytes.clone()) > 0 {
+                        if let Err(e) = std::fs::write(dir.join(name), bytes) { log::warn!("font not kept: {e}"); }
+                    }
+                }
+            } else {
+                ctx.request_repaint_after(std::time::Duration::from_millis(300));
+            }
+        }
         craft::ui::shell::embed::logic(ctx, || self.app.close_decision());
     }
 
     fn raw_input_hook(&mut self, ctx: &Context, raw: &mut egui::RawInput) {
         set_stage("input");
         log_input(raw);
+        self.bar.input(raw);
         self.app.raw_input(ctx, raw);
         craft::ui::shell::embed::before_input(ctx, |out| self.app.frame_input(out));
     }
@@ -45,6 +72,7 @@ impl eframe::App for AndroidShell {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         set_stage("ui");
         self.app.ui(ui);
+        self.bar.show(ui.ctx());
         set_stage("ui done");
     }
 }
@@ -128,6 +156,12 @@ fn android_main(app: android_activity::AndroidApp) {
     start_heartbeat();
     write_log("Drawiit started. If you see this but no PANIC below, the app was closed by Android, not by a Rust panic.\n");
 
+    files::init(app.activity_as_ptr() as usize);
+    for f in std::fs::read_dir(std::path::Path::new(files::DATA).join("fonts")).into_iter().flatten().flatten() {
+        if let Ok(b) = std::fs::read(f.path()) { vectorcraft_text::fontdb::FontDb::global().add_font(b); }
+    }
+    let files = Arc::new(files::AndroidFiles::default());
+
     let options = eframe::NativeOptions {
         android_app: Some(app),
         renderer: eframe::Renderer::Wgpu,
@@ -137,9 +171,13 @@ fn android_main(app: android_activity::AndroidApp) {
     let result = eframe::run_native(
         "Drawiit",
         options,
-        Box::new(|cc| {
+        Box::new(move |cc| {
             let ctx = &cc.egui_ctx;
-            let mut editor = VectorcraftApp::new(Session::new(), Services::default());
+            let mut editor = VectorcraftApp::new(Session::new(), Services {
+                read: Some(Box::new(|p| std::fs::read(p).map_err(|e| e.to_string()))),
+                write: Some(Box::new(|p, b| std::fs::write(p, b).map_err(|e| e.to_string()))),
+                ..Default::default()
+            });
             // The install the desktop and browser apps do. Without it the shell (panels, workspaces,
             // Touch mode) has no state, which is what made the app freeze on the first switch.
             let fonts = vectorcraft_ui_egui::configure_ui_fonts(ctx, editor.ui_language(), None);
@@ -152,11 +190,12 @@ fn android_main(app: android_activity::AndroidApp) {
                 version: env!("CARGO_PKG_VERSION"),
             })
             .i18n(vectorcraft_ui_egui::i18n::shared())
+            .files(files.clone())
             .build();
             host.clone().install(ctx);
             editor.host = Arc::new(host);
             editor.adopt_context(ctx);
-            Ok(Box::new(AndroidShell { app: editor }))
+            Ok(Box::new(AndroidShell { app: editor, bar: Default::default(), files, font_pick: None }))
         }),
     );
 

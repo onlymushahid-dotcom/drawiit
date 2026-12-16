@@ -367,6 +367,21 @@ public class DrawiitActivity extends NativeActivity {
         });
     }
 
+    /** Copy a picked document into the app's own storage. */
+    public boolean importUri(String uri, String path) {
+        try (java.io.InputStream in = getContentResolver().openInputStream(Uri.parse(uri));
+             java.io.OutputStream out = new java.io.FileOutputStream(path)) {
+            byte[] buf = new byte[65536];
+            for (int n; (n = in.read(buf)) > 0; ) {
+                out.write(buf, 0, n);
+            }
+            return true;
+        } catch (Exception e) {
+            Log.w(TAG, "could not read " + uri, e);
+            return false;
+        }
+    }
+
     /** The requests waiting for a folder from the folder picker (#1926). */
     private final java.util.HashSet<Integer> treeRequests = new java.util.HashSet<Integer>();
 
