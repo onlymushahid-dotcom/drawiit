@@ -96,8 +96,8 @@ fn log_hit(ctx: &egui::Context, raw: &egui::RawInput) {
                 ctx.layer_id_at(pos),
                 ctx.pixels_per_point(),
                 ctx.content_rect(),
-                ctx.wants_pointer_input(),
-                ctx.is_using_pointer()
+                ctx.egui_wants_pointer_input(),
+                ctx.egui_is_using_pointer()
             ));
         }
     }
