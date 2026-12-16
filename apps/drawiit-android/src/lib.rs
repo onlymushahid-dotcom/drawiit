@@ -71,7 +71,15 @@ impl eframe::App for AndroidShell {
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         set_stage("ui");
+        // Two-finger pinch must not turn the view while rotation is locked.
+        let pinching = ui.input(|i| i.multi_touch().is_some());
+        let angle = self.app.view().map(|v| v.rotation);
         self.app.ui(ui);
+        if pinching && !self.bar.free_rotate {
+            if let (Some(angle), Some(view)) = (angle, self.app.view_mut()) {
+                view.rotation = angle;
+            }
+        }
         self.bar.show(ui.ctx());
         set_stage("ui done");
     }

@@ -1,6 +1,6 @@
 use egui::{Event, Key, Modifiers};
 #[derive(Default)]
-pub struct Bar { open: bool, mods: Modifiers, queue: Vec<Event>, pub add_font: bool }
+pub struct Bar { open: bool, mods: Modifiers, queue: Vec<Event>, pub add_font: bool, pub free_rotate: bool }
 impl Bar {
     pub fn input(&mut self, raw: &mut egui::RawInput) {
         if self.mods != Modifiers::NONE {
@@ -37,6 +37,7 @@ impl Bar {
                     if ui.button("Esc").clicked() { self.key(Key::Escape, Modifiers::NONE); }
                     if ui.button("Panels").clicked() { self.key(Key::Tab, Modifiers::NONE); }
                     if ui.button("Docks").clicked() { self.key(Key::Tab, Modifiers::SHIFT); }
+                    if ui.button(if self.free_rotate { "Rotate: Free" } else { "Rotate: Locked" }).clicked() { self.free_rotate = !self.free_rotate; }
                     if ui.button("Font +").clicked() { self.add_font = true; }
                 });
             });
