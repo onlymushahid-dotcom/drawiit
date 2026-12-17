@@ -1,6 +1,6 @@
 use egui::{Event, Key, Modifiers};
 #[derive(Default)]
-pub struct Bar { open: bool, mods: Modifiers, queue: Vec<Event>, pub add_font: bool, find: bool, query: String, fonts: Vec<String>, pub pick: Option<String>, pub note: String, right: bool, pub free_rotate: bool }
+pub struct Bar { open: bool, mods: Modifiers, queue: Vec<Event>, pub add_font: bool, scroll: bool, last: Option<egui::Pos2>, rect: Option<egui::Rect>, find: bool, query: String, fonts: Vec<String>, pub pick: Option<String>, pub note: String, right: bool, pub free_rotate: bool }
 impl Bar {
     pub fn input(&mut self, raw: &mut egui::RawInput) {
         if self.mods != Modifiers::NONE {
@@ -16,6 +16,7 @@ impl Bar {
             }
             if done { self.right = false; }
         }
+        self.scroll_input(raw);
         raw.events.append(&mut self.queue);
     }
     fn key(&mut self, key: Key, modifiers: Modifiers) {
@@ -39,6 +40,7 @@ impl Bar {
                         self.fonts = vectorcraft_text::FontDb::global().families();
                     }
                     if !self.note.is_empty() && ui.button(&self.note).clicked() { self.note.clear(); }
+                    if ui.selectable_label(self.scroll, "Scroll").clicked() { self.scroll = !self.scroll; self.last = None; }
                     if !self.open { return; }
                     let before = self.mods;
                     let m = &mut self.mods;
@@ -68,6 +70,7 @@ impl Bar {
             });
         });
         self.find_window(ctx);
+        self.rect = ctx.memory(|m| m.area_rect(egui::Id::new("drawiit_touch_bar")));
         if !self.queue.is_empty() { ctx.request_repaint(); }
     }
 }
@@ -93,4 +96,43 @@ impl Bar {
             });
         if close { self.find = false; }
     }
+}
+
+impl Bar {
+    /// While Scroll is on, a finger drag outside this bar turns into wheel scrolling.
+    fn scroll_input(&mut self, raw: &mut egui::RawInput) {
+        if !self.scroll { return; }
+        for event in std::mem::take(&mut raw.events) {
+            match event {
+                Event::Touch { .. } => {}
+                Event::PointerButton { pos, pressed, .. } if pressed => {
+                    if self.rect.is_some_and(|r| r.contains(pos)) {
+                        raw.events.push(event);
+                    } else {
+                        self.last = Some(pos);
+                        raw.events.push(Event::PointerMoved(pos));
+                        raw.events.push(wheel(egui::Vec2::ZERO, egui::TouchPhase::Start));
+                    }
+                }
+                Event::PointerButton { .. } if self.last.is_some() => {
+                    self.last = None;
+                    raw.events.push(wheel(egui::Vec2::ZERO, egui::TouchPhase::End));
+                }
+                Event::PointerMoved(pos) => {
+                    raw.events.push(Event::PointerMoved(pos));
+                    if let Some(last) = self.last.replace(pos) {
+                        raw.events.push(wheel(pos - last, egui::TouchPhase::Move));
+                    } else {
+                        self.last = None;
+                    }
+                }
+                Event::PointerGone if self.last.is_some() => {}
+                other => raw.events.push(other),
+            }
+        }
+    }
+}
+
+fn wheel(delta: egui::Vec2, phase: egui::TouchPhase) -> Event {
+    Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta, phase, modifiers: Modifiers::NONE, source: egui::MouseWheelSource::Trackpad }
 }
