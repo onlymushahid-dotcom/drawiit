@@ -46,12 +46,15 @@ impl eframe::App for AndroidShell {
         if let Some(id) = self.font_pick {
             if let Some(picked) = self.files.take_answer(id) {
                 self.font_pick = None;
+                self.bar.note = if picked.paths().is_empty() { format!("No file: {picked:?}") } else { "File could not be read".into() };
                 let dir = std::path::Path::new(files::DATA).join("fonts");
                 let _ = std::fs::create_dir_all(&dir);
                 for p in picked.paths() {
                     let Some(name) = p.file_name() else { continue };
                     let Ok(bytes) = std::fs::read(&p) else { continue };
-                    if vectorcraft_text::FontDb::global().add_font(bytes.clone()) > 0 {
+                    let n = vectorcraft_text::FontDb::global().add_font(bytes.clone());
+                    self.bar.note = format!("{}: {n} font added", name.to_string_lossy());
+                    if n > 0 {
                         if let Err(e) = std::fs::write(dir.join(name), bytes) { log::warn!("font not kept: {e}"); }
                     }
                 }
@@ -83,6 +86,11 @@ impl eframe::App for AndroidShell {
             }
         }
         self.bar.show(ui.ctx());
+        if let Some(font) = self.bar.pick.take() {
+            if let Err(e) = self.app.run("text.setStyle", serde_json::json!({ "font": font })) {
+                log::warn!("font not applied: {e}");
+            }
+        }
         set_stage("ui done");
     }
 }

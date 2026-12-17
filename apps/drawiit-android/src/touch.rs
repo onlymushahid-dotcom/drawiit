@@ -1,6 +1,6 @@
 use egui::{Event, Key, Modifiers};
 #[derive(Default)]
-pub struct Bar { open: bool, mods: Modifiers, queue: Vec<Event>, pub add_font: bool, right: bool, pub free_rotate: bool }
+pub struct Bar { open: bool, mods: Modifiers, queue: Vec<Event>, pub add_font: bool, find: bool, query: String, fonts: Vec<String>, pub pick: Option<String>, pub note: String, right: bool, pub free_rotate: bool }
 impl Bar {
     pub fn input(&mut self, raw: &mut egui::RawInput) {
         if self.mods != Modifiers::NONE {
@@ -33,6 +33,12 @@ impl Bar {
                     if ui.button(if self.open { "✕" } else { "☰" }).clicked() { self.open = !self.open; }
                     if ui.button("Full").clicked() { self.key(Key::Tab, Modifiers::NONE); }
                     if ui.selectable_label(self.right, "R-click").clicked() { self.right = !self.right; }
+                    if ui.button("Find font").clicked() {
+                        self.find = !self.find;
+                        self.query.clear();
+                        self.fonts = vectorcraft_text::FontDb::global().families();
+                    }
+                    if !self.note.is_empty() && ui.button(&self.note).clicked() { self.note.clear(); }
                     if !self.open { return; }
                     let before = self.mods;
                     let m = &mut self.mods;
@@ -57,10 +63,34 @@ impl Bar {
                             let _ = std::fs::write(std::path::Path::new(crate::files::DATA).join("zoom"), z.to_string());
                         }
                     }
-                    if ui.button("Font +").clicked() { self.add_font = true; }
+                    if ui.button("Font +").clicked() { self.add_font = true; self.note = "Opening files".into(); }
                 });
             });
         });
+        self.find_window(ctx);
         if !self.queue.is_empty() { ctx.request_repaint(); }
+    }
+}
+
+impl Bar {
+    fn find_window(&mut self, ctx: &egui::Context) {
+        if !self.find { return; }
+        let mut close = false;
+        egui::Window::new("Find font").collapsible(false).resizable(false)
+            .anchor(egui::Align2::CENTER_TOP, [0.0, 70.0])
+            .show(ctx, |ui| {
+                ui.set_width(250.0);
+                ui.add(egui::TextEdit::singleline(&mut self.query).hint_text("Type font name"));
+                let query = self.query.to_lowercase();
+                egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
+                    for name in self.fonts.iter().filter(|n| n.to_lowercase().contains(&query)).take(80) {
+                        if ui.button(name).clicked() {
+                            self.pick = Some(name.clone());
+                        }
+                    }
+                });
+                if ui.button("Close").clicked() { close = true; }
+            });
+        if close { self.find = false; }
     }
 }
