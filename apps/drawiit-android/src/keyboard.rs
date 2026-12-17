@@ -251,7 +251,7 @@ pub mod keyboard {
                 activity,
                 jni_str!("showTextInput"),
                 jni_sig!("(ZZ)V"),
-                &[JValue::Bool(1), JValue::Bool(0)],
+                &[JValue::Bool(true), JValue::Bool(false)],
             )?
             .v()
         });
@@ -285,8 +285,8 @@ pub mod keyboard {
                 jni_str!("showTextInput"),
                 jni_sig!("(ZZ)V"),
                 &[
-                    JValue::Bool(show as jni::sys::jboolean),
-                    JValue::Bool(again as jni::sys::jboolean),
+                    JValue::Bool(show),
+                    JValue::Bool(again),
                 ],
             )?
             .v()
