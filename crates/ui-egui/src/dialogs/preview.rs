@@ -32,6 +32,12 @@ struct Owner {
 }
 
 impl LivePreview {
+    /// Write what is on show as if OK had been pressed.
+    pub(crate) fn keep(self, app: &mut VectorcraftApp) -> Result<(), String> {
+        let Some((cmd, params)) = self.previewed.clone() else { return Ok(()) };
+        self.commit(app, &cmd, params).map(|_| ())
+    }
+
     /// Whether the active document's interaction is the one this preview ran in.
     fn owns(&self, app: &VectorcraftApp) -> bool {
         let Some(owner) = &self.owner else { return false };

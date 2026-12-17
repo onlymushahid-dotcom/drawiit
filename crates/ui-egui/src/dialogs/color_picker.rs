@@ -578,6 +578,12 @@ fn finish(
                 app.status(e);
             }
         }
+        // A phone's narrow picker can push OK off the screen, so closing it keeps the colour.
+        _ if cfg!(target_os = "android") => {
+            if let Err(e) = preview.keep(app) {
+                app.status(e);
+            }
+        }
         _ => preview.cancel(app),
     }
 }
