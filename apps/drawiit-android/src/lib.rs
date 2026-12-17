@@ -87,9 +87,7 @@ impl eframe::App for AndroidShell {
         }
         self.bar.show(ui.ctx());
         if let Some(font) = self.bar.pick.take() {
-            if let Err(e) = self.app.run("text.setStyle", serde_json::json!({ "font": font })) {
-                self.bar.note = format!("Font not applied: {e}");
-            }
+            self.app.pick_font(&font);
         }
         set_stage("ui done");
     }

@@ -453,3 +453,11 @@ pub(crate) fn sample_text(app: &VectorcraftApp) -> Option<String> {
 
 #[cfg(test)]
 mod tests;
+
+impl VectorcraftApp {
+    /// Apply a font the way a pick in the font menu does, also while text is being typed.
+    pub fn pick_font(&mut self, family: &str) {
+        cancel_preview(self);
+        apply_font(self, family, None, Live::Released);
+    }
+}
