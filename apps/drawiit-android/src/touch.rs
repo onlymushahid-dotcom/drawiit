@@ -34,6 +34,7 @@ impl Bar {
                     if ui.button(if self.open { "Close" } else { "Menu" }).clicked() { self.open = !self.open; }
                     if ui.button("Full").clicked() { self.key(Key::Tab, Modifiers::NONE); }
                     if ui.selectable_label(self.right, "R-click").clicked() { self.right = !self.right; }
+                    if ui.button("Keyboard").clicked() { crate::keyboard::keyboard::show_now(); }
                     if ui.button("Find font").clicked() {
                         self.find = !self.find;
                         self.query.clear();

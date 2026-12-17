@@ -214,13 +214,47 @@ pub mod keyboard {
         }
 
         fn output_hook(&mut self, ctx: &egui::Context, output: &mut egui::FullOutput) {
-            let tapped = ctx.input(|i| i.pointer.any_pressed());
             let want = output.platform_output.ime.is_some();
+            let tapped = tapped_recently(ctx, want);
             if follow(want, tapped) {
                 // The frames that let the keyboard hide.
                 ctx.request_repaint();
             }
         }
+    }
+
+    /// Whether a press landed in the last few frames and a field now takes text: once, so the
+    /// keyboard comes back when the system had hidden it. The press that opens a menu or a field
+    /// is not the frame that asks for the keyboard.
+    fn tapped_recently(ctx: &egui::Context, want: bool) -> bool {
+        use std::sync::atomic::{AtomicU8, Ordering};
+        static LEFT: AtomicU8 = AtomicU8::new(0);
+        if ctx.input(|i| i.pointer.any_pressed()) {
+            LEFT.store(12, Ordering::Relaxed);
+        }
+        let left = LEFT.load(Ordering::Relaxed);
+        if left == 0 {
+            return false;
+        }
+        if want {
+            LEFT.store(0, Ordering::Relaxed);
+            return true;
+        }
+        LEFT.store(left - 1, Ordering::Relaxed);
+        false
+    }
+
+    /// Show the keyboard whatever the frames asked (the Keyboard button of the touch bar).
+    pub fn show_now() {
+        let _ = with_activity("show the keyboard", |env, activity| {
+            env.call_method(
+                activity,
+                jni_str!("showTextInput"),
+                jni_sig!("(ZZ)V"),
+                &[JValue::Bool(1), JValue::Bool(0)],
+            )?
+            .v()
+        });
     }
 
     /// Whether a hide is waiting for more frames.
