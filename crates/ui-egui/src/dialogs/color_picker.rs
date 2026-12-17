@@ -624,7 +624,7 @@ fn preview(app: &mut VectorcraftApp, open: &mut Open, picked: &PickedColor) {
     let (cmd, params) = paint_command(&open.target, in_document_model(app, color_of(picked)));
     let untouched = !app.session.in_interaction() && picked.color == open.start;
     let artboard = matches!(open.target, Target::Artboard { .. });
-    let selected = artboard || app.session.active().is_some_and(|st| !st.selection.objects.is_empty());
+    let selected = artboard || cfg!(target_os = "android") || app.session.active().is_some_and(|st| !st.selection.objects.is_empty());
     if untouched || !selected {
         return;
     }
