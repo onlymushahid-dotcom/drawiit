@@ -356,6 +356,9 @@ const COLUMNS: [ColumnWidth; 2] = [ColumnWidth::fill(1.0), ColumnWidth::Fixed(DE
 /// The width of the details column, in points.
 const DETAILS_WIDTH: f32 = 310.0;
 
+/// Below this width, in points, the dialog stacks instead of standing in two columns.
+const NARROW_WIDTH: f32 = 560.0;
+
 /// The size the dialog opens at until the user resizes it, in points: 3:2.
 const OPEN_SIZE: egui::Vec2 = egui::vec2(1080.0, 720.0);
 
@@ -418,15 +421,32 @@ fn body<S: DocumentSettings>(ui: &mut Ui, form: &mut FormCx<'_, '_>, values: &mu
     let mut right = Right::default();
     cards::tabs(ui, &session, &read, &mut left);
     Divider::horizontal().show(ui);
-    Grid::new(&COLUMNS).fill().gap(Gap::Section).show(ui, |ui, _| {
-        // The cards scroll in a sunken pane, so the part that scrolls reads apart from the details beside it.
-        Stack::new().fill().surface(SurfaceKind::Sunken).pad(Pad::Roomy).show(ui, |ui, _| {
-            cards::show(ui, &session, values, &read, &mut left);
+    // A phone held upright has no room for two columns: the presets go above the details.
+    if ui.available_width() < NARROW_WIDTH {
+        let width = ui.available_width();
+        let top = ui.available_height() * 0.4;
+        ui.allocate_ui(egui::vec2(width, top), |ui| {
+            Stack::new().fill().surface(SurfaceKind::Sunken).pad(Pad::Roomy).show(ui, |ui, _| {
+                cards::show(ui, &session, values, &read, &mut left);
+            });
         });
-        Stack::new().fill().scroll(Scroll::vertical()).show(ui, |ui, _| {
-            details::show(ui, &mut session, values, &read, &mut answers, &mut right);
+        let rest = ui.available_height();
+        ui.allocate_ui(egui::vec2(width, rest), |ui| {
+            Stack::new().fill().scroll(Scroll::vertical()).show(ui, |ui, _| {
+                details::show(ui, &mut session, values, &read, &mut answers, &mut right);
+            });
         });
-    });
+    } else {
+        Grid::new(&COLUMNS).fill().gap(Gap::Section).show(ui, |ui, _| {
+            // The cards scroll in a sunken pane, so the part that scrolls reads apart from the details beside it.
+            Stack::new().fill().surface(SurfaceKind::Sunken).pad(Pad::Roomy).show(ui, |ui, _| {
+                cards::show(ui, &session, values, &read, &mut left);
+            });
+            Stack::new().fill().scroll(Scroll::vertical()).show(ui, |ui, _| {
+                details::show(ui, &mut session, values, &read, &mut answers, &mut right);
+            });
+        });
+    }
 
     if let Some(tab) = left.tab.filter(|tab| *tab != session.tab) {
         session.tab = tab;

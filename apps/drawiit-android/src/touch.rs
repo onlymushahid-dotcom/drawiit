@@ -30,7 +30,7 @@ impl Bar {
                 ui.spacing_mut().interact_size = egui::vec2(44.0, 36.0);
                 ui.set_max_width(250.0);
                 ui.horizontal_wrapped(|ui| {
-                    if ui.button(if self.open { "✕" } else { "☰" }).clicked() { self.open = !self.open; }
+                    if ui.button(if self.open { "Close" } else { "Menu" }).clicked() { self.open = !self.open; }
                     if ui.button("Full").clicked() { self.key(Key::Tab, Modifiers::NONE); }
                     if ui.selectable_label(self.right, "R-click").clicked() { self.right = !self.right; }
                     if ui.button("Find font").clicked() {

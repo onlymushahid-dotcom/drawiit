@@ -1544,7 +1544,7 @@ impl Default for UiState {
             learn_locate: None,
             learn_practice: Default::default(),
             learn_progress: Default::default(),
-            control_bar: false,
+            control_bar: cfg!(target_os = "android"),
             control_bar_bottom: false,
             control_bar_floating: false,
             control_bar_float_pos: None,
