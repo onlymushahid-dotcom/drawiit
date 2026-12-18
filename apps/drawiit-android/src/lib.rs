@@ -10,12 +10,7 @@
 
 #![cfg(target_os = "android")]
 
-mod files;
-mod keyboard;
-mod touch;
-
 use std::sync::Arc;
-use craft::host::{Files, PickId, PickRequest};
 
 use craft::host::AppInfo;
 use craft::host::target::ShellInfo;
@@ -30,9 +25,6 @@ use vectorcraft_ui_egui::{Services, VectorcraftApp};
 /// The editor, wrapped the same way the web shell wraps it.
 struct AndroidShell {
     app: VectorcraftApp,
-    bar: touch::Bar,
-    files: Arc<files::AndroidFiles>,
-    font_pick: Option<PickId>,
 }
 
 impl eframe::App for AndroidShell {
@@ -40,55 +32,19 @@ impl eframe::App for AndroidShell {
         FRAMES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         set_stage("logic");
         self.app.tick(ctx);
-        if std::mem::take(&mut self.bar.add_font) && self.font_pick.is_none() {
-            self.font_pick = Some(self.files.pick(PickRequest::open_many("drawiit-font")));
-        }
-        if let Some(id) = self.font_pick {
-            if let Some(picked) = self.files.take_answer(id) {
-                self.font_pick = None;
-                self.bar.note = if picked.paths().is_empty() { format!("No file: {picked:?}") } else { "File could not be read".into() };
-                let dir = std::path::Path::new(files::DATA).join("fonts");
-                let _ = std::fs::create_dir_all(&dir);
-                for p in picked.paths() {
-                    let Some(name) = p.file_name() else { continue };
-                    let Ok(bytes) = std::fs::read(&p) else { continue };
-                    let n = vectorcraft_text::FontDb::global().add_font(bytes.clone());
-                    self.bar.note = format!("{}: {n} font added", name.to_string_lossy());
-                    if n > 0 {
-                        if let Err(e) = std::fs::write(dir.join(name), bytes) { log::warn!("font not kept: {e}"); }
-                    }
-                }
-            } else {
-                ctx.request_repaint_after(std::time::Duration::from_millis(300));
-            }
-        }
         craft::ui::shell::embed::logic(ctx, || self.app.close_decision());
     }
 
     fn raw_input_hook(&mut self, ctx: &Context, raw: &mut egui::RawInput) {
         set_stage("input");
         log_input(raw);
-        keyboard::keyboard::take_into(raw);
-        self.bar.input(raw);
         self.app.raw_input(ctx, raw);
         craft::ui::shell::embed::before_input(ctx, |out| self.app.frame_input(out));
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         set_stage("ui");
-        // Two-finger pinch must not turn the view while rotation is locked.
-        let pinching = ui.input(|i| i.multi_touch().is_some());
-        let angle = self.app.view().map(|v| v.rotation);
         self.app.ui(ui);
-        if pinching && !self.bar.free_rotate {
-            if let (Some(angle), Some(view)) = (angle, self.app.view_mut()) {
-                view.rotation = angle;
-            }
-        }
-        self.bar.show(ui.ctx());
-        if let Some(font) = self.bar.pick.take() {
-            self.app.pick_font(&font);
-        }
         set_stage("ui done");
     }
 }
@@ -160,6 +116,9 @@ fn install_panic_log() {
     }));
 }
 
+/// The phone layout: the editor starts in full screen. Set false to return to the desktop layout.
+const PHONE_LAYOUT: bool = true;
+
 #[unsafe(no_mangle)]
 fn android_main(app: android_activity::AndroidApp) {
     android_logger::init_once(
@@ -172,13 +131,6 @@ fn android_main(app: android_activity::AndroidApp) {
     start_heartbeat();
     write_log("Drawiit started. If you see this but no PANIC below, the app was closed by Android, not by a Rust panic.\n");
 
-    files::init(app.activity_as_ptr() as usize);
-    keyboard::init(app.activity_as_ptr() as usize);
-    for f in std::fs::read_dir(std::path::Path::new(files::DATA).join("fonts")).into_iter().flatten().flatten() {
-        if let Ok(b) = std::fs::read(f.path()) { vectorcraft_text::FontDb::global().add_font(b); }
-    }
-    let files = Arc::new(files::AndroidFiles::default());
-
     let options = eframe::NativeOptions {
         android_app: Some(app),
         renderer: eframe::Renderer::Wgpu,
@@ -188,18 +140,9 @@ fn android_main(app: android_activity::AndroidApp) {
     let result = eframe::run_native(
         "Drawiit",
         options,
-        Box::new(move |cc| {
-            keyboard::set_context(&cc.egui_ctx);
-            cc.egui_ctx.add_plugin(keyboard::keyboard::Follow);
-            keyboard::keyboard::register_natives();
-            if let Some(z) = std::fs::read_to_string(std::path::Path::new(files::DATA).join("zoom")).ok().and_then(|s| s.parse::<f32>().ok()) { cc.egui_ctx.set_zoom_factor(z); }
+        Box::new(|cc| {
             let ctx = &cc.egui_ctx;
-            let mut editor = VectorcraftApp::new(Session::new(), Services {
-                read: Some(Box::new(|p| std::fs::read(p).map_err(|e| e.to_string()))),
-                write: Some(Box::new(|p, b| std::fs::write(p, b).map_err(|e| e.to_string()))),
-                download: Some(Box::new(|name: &str, bytes: &[u8]| files::save_download(name, bytes))),
-                ..Default::default()
-            });
+            let mut editor = VectorcraftApp::new(Session::new(), Services::default());
             // The install the desktop and browser apps do. Without it the shell (panels, workspaces,
             // Touch mode) has no state, which is what made the app freeze on the first switch.
             let fonts = vectorcraft_ui_egui::configure_ui_fonts(ctx, editor.ui_language(), None);
@@ -212,12 +155,16 @@ fn android_main(app: android_activity::AndroidApp) {
                 version: env!("CARGO_PKG_VERSION"),
             })
             .i18n(vectorcraft_ui_egui::i18n::shared())
-            .files(files.clone())
             .build();
             host.clone().install(ctx);
             editor.host = Arc::new(host);
             editor.adopt_context(ctx);
-            Ok(Box::new(AndroidShell { app: editor, bar: Default::default(), files, font_pick: None }))
+            // Phone layout: start in full screen, so the canvas fills the phone and the panels stay off
+            // until the touch bar's Full screen button brings the chrome back. Set false to go back.
+            if PHONE_LAYOUT {
+                let _ = editor.run("view.presentation", serde_json::json!({}));
+            }
+            Ok(Box::new(AndroidShell { app: editor }))
         }),
     );
 

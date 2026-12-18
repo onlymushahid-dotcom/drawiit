@@ -46,7 +46,7 @@ pub fn show(app: &mut VectorcraftApp, ctx: &Context, mods: &mut TouchModifiers, 
             // Scrolls with a finger drag on touch screens, so every button can be reached.
             ScrollArea::both().max_height(340.0).show(ui, |ui| {
             egui::Frame::popup(ui.style()).show(ui, |ui| {
-                let size = Vec2::new(64.0, 40.0);
+                let size = Vec2::new(64.0, 52.0); // about 48dp and up, a finger's target
                 ui.horizontal(|ui| {
                     ui.toggle_value(&mut mods.shift, "Shift");
                     ui.toggle_value(&mut mods.ctrl, "Ctrl");
