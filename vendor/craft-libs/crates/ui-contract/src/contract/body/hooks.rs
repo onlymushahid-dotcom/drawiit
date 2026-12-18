@@ -720,7 +720,9 @@ impl BodyHooks<'_> {
         let (comp, core) = pass.split();
         // A drag held at the body's edge scrolls it, unless a scroller inside it took the step.
         if let Some(scroll) = scroll_of(comp.container_props())
-            && let Some(to) = self.edge_step_body(scroll, &core.ctx, self.offset)
+            && let Some(to) = self
+                .edge_step_body(scroll, &core.ctx, self.offset)
+                .or_else(|| self.content_drag_body(scroll, &core.ctx, self.offset))
         {
             self.offset = to;
         }

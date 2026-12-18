@@ -325,6 +325,30 @@ impl<'b> BodyHooks<'b> {
         (to != from).then_some(to)
     }
 
+    /// A drag that began inside the view and that no widget owns (a slider, a thumb or a reorder takes its own drag)
+    /// scrolls the body by the pointer's movement, with a finger or a mouse. Edge drags are handled by
+    /// [`Self::edge_step_body`] first; this covers the middle of the body, where a finger slides a menu or a list.
+    pub(super) fn content_drag_body(&self, scroll: Scroll, ctx: &Context, from: ScrollPos) -> Option<ScrollPos> {
+        let (press, delta, dragging) =
+            ctx.input(|i| (i.pointer.press_origin(), i.pointer.delta(), i.pointer.is_decidedly_dragging()));
+        if !dragging || ctx.dragged_id().is_some() {
+            return None;
+        }
+        let press = press?;
+        let view = self.shown_view(scroll, rect_of(self.last.view?));
+        if !view.contains(press) {
+            return None;
+        }
+        let max = self.max_offset(view.size());
+        let x = if scroll.horizontal_on() && max.x > 0.0 { -f64::from(delta.x) } else { 0.0 };
+        let y = if scroll.vertical_on() && max.y > 0.0 { -f64::from(delta.y) } else { 0.0 };
+        if x == 0.0 && y == 0.0 {
+            return None;
+        }
+        let to = self.clamped(scroll, view.size(), ScrollPos { x: from.x + x, y: from.y + y });
+        (to != from).then_some(to)
+    }
+
     /// The scroll strips over the body rect `at`, from the content's last extent.
     pub(super) fn strips(&self, scroll: Scroll, at: Rect) -> Option<(Rect, Rect)> {
         strips_of(scroll, Vec2::new(self.last_extent.0, self.last_extent.1), at, self.strip)
