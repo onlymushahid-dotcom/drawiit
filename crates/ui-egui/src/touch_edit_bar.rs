@@ -5,7 +5,7 @@
 //! touch_panels.rs (the all-features patch).
 
 use crate::app::VectorcraftApp;
-use egui::{Button, Context, Vec2};
+use egui::{Button, Context, ScrollArea, Vec2};
 use serde_json::json;
 
 /// Sticky modifier keys set from the bar. The canvas reads them with [`TouchModifiers::current`]
@@ -43,6 +43,8 @@ pub fn show(app: &mut VectorcraftApp, ctx: &Context, mods: &mut TouchModifiers, 
         .anchor(egui::Align2::LEFT_BOTTOM, Vec2::new(12.0, -12.0))
         .order(egui::Order::Foreground)
         .show(ctx, |ui| {
+            // Scrolls with a finger drag on touch screens, so every button can be reached.
+            ScrollArea::both().max_height(340.0).show(ui, |ui| {
             egui::Frame::popup(ui.style()).show(ui, |ui| {
                 let size = Vec2::new(64.0, 40.0);
                 ui.horizontal(|ui| {
@@ -73,6 +75,7 @@ pub fn show(app: &mut VectorcraftApp, ctx: &Context, mods: &mut TouchModifiers, 
                         run(app, DUPLICATE);
                     }
                 });
+            });
             });
         });
     // TODO: feed `mods.current()` into the shortcut layer so Shift/Ctrl/Alt
