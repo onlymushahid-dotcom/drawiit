@@ -142,7 +142,24 @@ fn android_main(app: android_activity::AndroidApp) {
         options,
         Box::new(|cc| {
             let ctx = &cc.egui_ctx;
-            let mut editor = VectorcraftApp::new(Session::new(), Services::default());
+            // File services for Android: read, write and check paths with the file system. The file
+            // dialogs (Open, Save, Import, Export) still answer unavailable until the in-app picker lands.
+            let services = Services {
+                read: Some(Box::new(|path: &str| std::fs::read(path).map_err(|e| e.to_string()))),
+                read_head: Some(Box::new(|path: &str, max: usize| {
+                    use std::io::Read;
+                    let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+                    let mut buf = Vec::new();
+                    file.take(max as u64).read_to_end(&mut buf).map_err(|e| e.to_string())?;
+                    Ok(buf)
+                })),
+                write: Some(Box::new(|path: &str, bytes: &[u8]| {
+                    std::fs::write(path, bytes).map_err(|e| e.to_string())
+                })),
+                exists: Some(Arc::new(|path: &str| std::path::Path::new(path).exists())),
+                ..Default::default()
+            };
+            let mut editor = VectorcraftApp::new(Session::new(), services);
             // The install the desktop and browser apps do. Without it the shell (panels, workspaces,
             // Touch mode) has no state, which is what made the app freeze on the first switch.
             let fonts = vectorcraft_ui_egui::configure_ui_fonts(ctx, editor.ui_language(), None);
