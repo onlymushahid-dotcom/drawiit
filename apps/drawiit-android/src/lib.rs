@@ -124,7 +124,7 @@ fn install_panic_log() {
 }
 
 /// The phone layout: the editor starts in full screen. Set false to return to the desktop layout.
-const PHONE_LAYOUT: bool = true;
+const PHONE_LAYOUT: bool = false;
 
 #[unsafe(no_mangle)]
 fn android_main(app: android_activity::AndroidApp) {
