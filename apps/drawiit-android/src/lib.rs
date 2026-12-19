@@ -28,6 +28,7 @@ use vectorcraft_ui_egui::{Services, VectorcraftApp};
 struct AndroidShell {
     app: VectorcraftApp,
     picker: picker::Picker,
+    file_panels: craft::dialogs::service::FilePanels,
 }
 
 impl eframe::App for AndroidShell {
@@ -45,9 +46,11 @@ impl eframe::App for AndroidShell {
         craft::ui::shell::embed::before_input(ctx, |out| self.app.frame_input(out));
     }
 
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         set_stage("ui");
         self.app.ui(ui);
+        craft::ui::shell::WindowDialogs::of(ui.ctx(), &craft::ui::runtime::env::WindowKey::main())
+            .with(|dialogs| self.file_panels.pump_with(dialogs, Some(&*frame)));
         self.picker.show(ui.ctx());
         set_stage("ui done");
     }
@@ -148,6 +151,14 @@ fn android_main(app: android_activity::AndroidApp) {
             let ctx = &cc.egui_ctx;
             // File services for Android: read, write and check paths with the file system. The file
             // dialogs (Open, Save, Import, Export) still answer unavailable until the in-app picker lands.
+            // The file dialogs: the editor asks for Open, Save and Export through this service; the in-app
+            // picker answers them, and the shell pumps the dialogs each frame (see `ui`).
+            let wake_ctx = ctx.clone();
+            let (files, mut file_panels) = craft::dialogs::service::FileService::new(
+                craft::dialogs::Wake::new(move || wake_ctx.request_repaint()),
+            );
+            file_panels.set_replace_words(vectorcraft_ui_egui::i18n::replace_words());
+            let files = Arc::new(files);
             let services = Services {
                 read: Some(Box::new(|path: &str| std::fs::read(path).map_err(|e| e.to_string()))),
                 read_head: Some(Box::new(|path: &str, max: usize| {
@@ -176,6 +187,7 @@ fn android_main(app: android_activity::AndroidApp) {
                 version: env!("CARGO_PKG_VERSION"),
             })
             .i18n(vectorcraft_ui_egui::i18n::shared())
+            .files(files.clone())
             .build();
             host.clone().install(ctx);
             editor.host = Arc::new(host);
@@ -185,7 +197,7 @@ fn android_main(app: android_activity::AndroidApp) {
             if PHONE_LAYOUT {
                 let _ = editor.run("view.presentation", serde_json::json!({}));
             }
-            Ok(Box::new(AndroidShell { app: editor, picker: Default::default() }))
+            Ok(Box::new(AndroidShell { app: editor, picker: Default::default(), file_panels }))
         }),
     );
 
