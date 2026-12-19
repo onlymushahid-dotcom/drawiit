@@ -10,6 +10,8 @@
 
 #![cfg(target_os = "android")]
 
+mod picker;
+
 use std::sync::Arc;
 
 use craft::host::AppInfo;
@@ -25,6 +27,7 @@ use vectorcraft_ui_egui::{Services, VectorcraftApp};
 /// The editor, wrapped the same way the web shell wraps it.
 struct AndroidShell {
     app: VectorcraftApp,
+    picker: picker::Picker,
 }
 
 impl eframe::App for AndroidShell {
@@ -45,6 +48,7 @@ impl eframe::App for AndroidShell {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         set_stage("ui");
         self.app.ui(ui);
+        self.picker.show(ui.ctx());
         set_stage("ui done");
     }
 }
@@ -181,7 +185,7 @@ fn android_main(app: android_activity::AndroidApp) {
             if PHONE_LAYOUT {
                 let _ = editor.run("view.presentation", serde_json::json!({}));
             }
-            Ok(Box::new(AndroidShell { app: editor }))
+            Ok(Box::new(AndroidShell { app: editor, picker: Default::default() }))
         }),
     );
 

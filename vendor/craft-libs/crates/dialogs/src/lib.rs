@@ -60,6 +60,9 @@ use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 
 pub use filter::Filter;
 
+#[cfg(target_os = "android")]
+pub use native::{take_android_requests, Pending};
+
 /// Wakes the app's event loop so it runs a frame (`ctx.request_repaint()` in an egui app). Called
 /// from any thread when a dialog has answered or stopped.
 pub use craft_host::Wake;
